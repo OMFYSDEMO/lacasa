@@ -1,0 +1,10 @@
+# Files in this folder that must NOT be served as public web pages by Cloudflare.
+# PHP files are handled by worker.js (serving them as static files broke the enquiry form).
+*.php
+*.zip
+*.pdf
+*.md
+worker.js
+wrangler.jsonc
+.assetsignore
+.git
