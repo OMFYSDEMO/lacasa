@@ -37,7 +37,7 @@ if (form) {
       const response = await fetch(form.action, {method:'POST', body:new FormData(form), credentials:'same-origin'});
       const data = await response.json();
       status.textContent = data.message;
-      if (response.ok) { form.reset(); await prepare(); status.textContent = data.message; }
+      if (response.ok) { document.dispatchEvent(new CustomEvent('lacasa:enquiry-sent',{detail:{email:form.elements.email.value,phone:form.elements.phone.value,id:data.id}})); form.reset(); await prepare(); status.textContent = data.message; }
     } catch {
       status.textContent = 'We could not confirm delivery. Please call or WhatsApp the hosts before trying again.';
     } finally { button.disabled = !form.elements.csrf.value; }
