@@ -3,27 +3,31 @@
  * Include on every page, after the page content:
  *   <script src="/ads-tracking.js" defer></script>
  *
- * Does nothing until ADS_ID and the conversion labels below are filled in
- * from Google Ads (Goals > Conversions > each action > Tag setup > "Use Google tag").
+ * Loads the Google tag on every page (so Google Ads detects it) and sends events.
+ * Ads conversions count once each label below is filled in.
  *
  * Tracks:
  *   1. WhatsApp clicks (any link to wa.me or api.whatsapp.com)
  *   2. Phone clicks (tel: links)
- *   3. Enquiry form sent: the form script must dispatch
+ *   3. "Check availability" clicks: any link with data-cta-check, or whose text says "Check availability"
+ *   4. Enquiry form sent: the form script must dispatch
  *        document.dispatchEvent(new CustomEvent('lacasa:enquiry-sent',
  *          { detail: { email: '...', phone: '...' } }));
  *      only after the server confirms the enquiry was saved.
  */
 (function () {
-  var ADS_ID = 'AW-XXXXXXXXXX';            // TODO: Google Ads tag ID
+  var TAG_ID = 'GT-KV54HQVD';               // Google tag (loads the script)
+  var ADS_ID = 'AW-11430895003';            // Google Ads account tag
+  // Conversion labels from Google Ads (Goals > Conversions > action > Tag setup).
+  // Until a label is filled in, that action still sends a named event but no Ads conversion.
   var LABELS = {
-    enquiry:  'XXXXXXXXXXXXXXXXXXX',       // TODO: "Enquiry form sent" label
-    whatsapp: 'XXXXXXXXXXXXXXXXXXX',       // TODO: "WhatsApp click" label
-    call:     'XXXXXXXXXXXXXXXXXXX'        // TODO: "Click-to-call" label
+    enquiry:  '',   // "Enquiry form sent"
+    whatsapp: '',   // "WhatsApp click"
+    call:     '',   // "Click-to-call"
+    check:    ''    // "Check availability click"
   };
-  var VALUES = { enquiry: 1000, whatsapp: 600, call: 600 }; // INR, placeholders
-
-  if (ADS_ID.indexOf('XXXX') !== -1) return; // not configured yet
+  var EVENTS = { enquiry: 'generate_lead', whatsapp: 'whatsapp_click', call: 'phone_click', check: 'check_availability_click' };
+  var VALUES = { enquiry: 1000, whatsapp: 600, call: 600, check: 200 }; // INR, placeholders
 
   window.dataLayer = window.dataLayer || [];
   function gtag() { window.dataLayer.push(arguments); }
@@ -43,15 +47,20 @@
 
   var s = document.createElement('script');
   s.async = true;
-  s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ADS_ID;
+  s.src = 'https://www.googletagmanager.com/gtag/js?id=' + TAG_ID;
   document.head.appendChild(s);
   window.gtag('js', new Date());
   window.gtag('config', ADS_ID, { allow_enhanced_conversions: true });
 
   function convert(kind, extra) {
-    var p = { send_to: ADS_ID + '/' + LABELS[kind], value: VALUES[kind], currency: 'INR' };
-    if (extra) for (var k in extra) p[k] = extra[k];
-    window.gtag('event', 'conversion', p);
+    var base = { value: VALUES[kind], currency: 'INR' };
+    if (extra) for (var k in extra) if (extra[k] !== undefined) base[k] = extra[k];
+    window.gtag('event', EVENTS[kind], base);
+    if (LABELS[kind]) {
+      var p = { send_to: ADS_ID + '/' + LABELS[kind] };
+      for (var j in base) p[j] = base[j];
+      window.gtag('event', 'conversion', p);
+    }
   }
 
   document.addEventListener('click', function (e) {
@@ -60,6 +69,8 @@
     var href = a.getAttribute('href') || '';
     if (/^(https?:)?\/\/(wa\.me|api\.whatsapp\.com)\//i.test(href)) convert('whatsapp');
     else if (/^tel:/i.test(href)) convert('call');
+    else if (a.hasAttribute('data-cta-check') ||
+             /check availability/i.test(a.textContent || '')) convert('check');
   }, true);
 
   document.addEventListener('lacasa:enquiry-sent', function (e) {
