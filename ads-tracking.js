@@ -21,10 +21,10 @@
   // Conversion labels from Google Ads (Goals > Conversions > action > Tag setup).
   // Until a label is filled in, that action still sends a named event but no Ads conversion.
   var LABELS = {
-    enquiry:  '',   // "Enquiry form sent"
-    whatsapp: '',   // "WhatsApp click"
-    call:     '',   // "Click-to-call"
-    check:    ''    // "Check availability click"
+    enquiry:  'toaBCInpuMEdEJu71soq',   // "Enquiry form sent"
+    whatsapp: 'qRypCIvJvMEdEJu71soq',   // "WhatsApp click"
+    call:     '',   // tel: clicks send a named event only; calls are counted by CALL_LABEL below
+    check:    '2umLCKmut8EdEJu71soq'    // "Check availability click"
   };
   var EVENTS = { enquiry: 'generate_lead', whatsapp: 'whatsapp_click', call: 'phone_click', check: 'check_availability_click' };
   var VALUES = { enquiry: 1000, whatsapp: 600, call: 600, check: 200 }; // INR, placeholders
@@ -51,6 +51,10 @@
   document.head.appendChild(s);
   window.gtag('js', new Date());
   window.gtag('config', ADS_ID, { allow_enhanced_conversions: true });
+  // "Calls from website": Google swaps the phone number shown on the page for a
+  // forwarding number for visitors from ads, and counts the calls.
+  var CALL_LABEL = 'IrMqCLuhvsEdEJu71soq';
+  window.gtag('config', ADS_ID + '/' + CALL_LABEL, { phone_conversion_number: '+919746998998' });
 
   function convert(kind, extra) {
     var base = { value: VALUES[kind], currency: 'INR' };
