@@ -4,6 +4,23 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type,Authorization",
 };
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function looksLikeSpam(fd) {
+  const g = n => (fd.get(n) || "").toString().trim();
+  if (g("website")) return true; // hidden honeypot field
+  const m = /^lacasa-(\d+)$/.exec(g("csrf"));
+  const age = m ? Date.now() - Number(m[1]) : -1;
+  if (age < 2000 || age > 6 * 60 * 60 * 1000) return true; // token missing, too fast or stale
+  const arrival = g("arrival"), departure = g("departure");
+  if (!ISO_DATE.test(arrival) || !ISO_DATE.test(departure)) return true;
+  const a = Date.parse(arrival + "T00:00:00Z"), d = Date.parse(departure + "T00:00:00Z");
+  if (isNaN(a) || isNaN(d) || d <= a) return true;
+  const yesterday = Date.now() - 36 * 60 * 60 * 1000;
+  if (a < yesterday || a > Date.now() + 2 * 366 * 24 * 60 * 60 * 1000) return true;
+  return false;
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -72,6 +89,14 @@ export default {
       try {
         const fd = await request.formData();
         const g = n => (fd.get(n) || "").toString().trim();
+        // Spam guard: real visitors use the page's form, which fetches a fresh
+        // csrf token, leaves the hidden "website" field empty and only allows
+        // real future dates. Bots that post directly fail these checks; they get
+        // the normal thank-you reply so they don't adapt, but nothing is saved
+        // or emailed.
+        if (looksLikeSpam(fd)) {
+          return json({ message: "Thank you! Your enquiry has been received." });
+        }
         const enquiry = {
           name: g("name") || g("full_name") || "Unknown",
           email: g("email") || null,
